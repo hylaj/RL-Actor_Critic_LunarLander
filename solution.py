@@ -286,22 +286,54 @@ def test_critic_intuition_cartpole(model):
     }
 
     for nazwa, stan in stany_do_testu.items():
-        # Używamy Twojej funkcji do formatowania wejścia
         x = format_state(stan)
         
-        # Odpytujemy model. Pamiętaj, że zwraca [logits, value]
         _, value_tensor = model(x, training=False)
         
-        # Wyciągamy samą liczbę z tensora
         v = float(value_tensor[0, 0])
         
         print(f"{nazwa} -> Wycena (V): {v:7.2f}")
 
-# Jeśli chcesz to wywołać, użyj (zakładając, że testujesz model po 700 epizodach):
-# model_testowy = keras.saving.load_model("cartpole1/cartpole_checkpoint_ep700.keras")
-# test_critic_intuition(model_testowy)
 
 
+def test_critic_intuition_lunar(model):
+    akcje_slownik = {
+        0: "Brak akcji (swobodne opadanie)", 
+        1: "Lewy silnik (pcha w prawo/kręci w lewo)", 
+        2: "Główny silnik (hamowanie)", 
+        3: "Prawy silnik (pcha w lewo/kręci w prawo)"
+    }
+
+    # 1. Stan tuż przed lądowaniem:
+    # [x=0, y=0.1, v_x=0, v_y=-0.2, kąt=0, v_kątowa=0, lewa_noga=0, prawa_noga=0]
+    stan_przed_ladowaniem = np.array([0.0, 0.1, 0.0, -0.2, 0.0, 0.0, 0.0, 0.0])
+    
+    # 2. Stan silnie przechylony ( przechylony mocno w prawo i dalej rotujący w prawo):
+    # [x=0, y=1.0, v_x=0, v_y=-0.5, kąt=0.8, v_kątowa=0.5, lewa=0, prawa=0]
+    stan_przechylony = np.array([0.0, 1.0, 0.0, -0.5, 0.8, 0.5, 0.0, 0.0])
+    
+    stany_do_testu = {
+        "Tuż przed bezpiecznym lądowaniem": stan_przed_ladowaniem,
+        "Wysoko i silnie przechylony w prawo": stan_przechylony,
+    }
+
+    for nazwa, stan in stany_do_testu.items():
+        x = format_state(stan)
+        
+        # Odpytanie modelu 
+        logits, value_tensor = model(x, training=False)
+        
+        # Wyciągnięcie wartości Krytyka
+        v = float(value_tensor[0, 0])
+        
+        # Wyciągnięcie prawdopodobieństw i najlepszej akcji Aktora
+        probs = to_numpy(keras.ops.softmax(logits, axis=-1)).ravel()
+        najlepsza_akcja = int(np.argmax(probs))
+        pewnosc = probs[najlepsza_akcja] * 100
+        
+        print(f"{nazwa}")
+        print(f"  -> Wycena stanu (V): {v:7.2f}")
+        print(f"  -> Sugerowana akcja: {akcje_slownik[najlepsza_akcja]} (pewność: {pewnosc:.1f}%)")
 
 def render_model(model_path: str, env_name: str = "cartpole", n_episodes: int = 5) -> None:
     """Wczytuje checkpoint .keras i renderuje n_episodes z widokiem dla czlowieka."""
@@ -311,7 +343,10 @@ def render_model(model_path: str, env_name: str = "cartpole", n_episodes: int = 
     model = keras.saving.load_model(model_path)
     model.summary()
 
-    #test_critic_intuition_cartpole(model)
+    if env_name == "cartpole":
+        test_critic_intuition_cartpole(model)
+    elif env_name == "lunar":
+        test_critic_intuition_lunar(model)
 
     for ep in range(n_episodes):
         state, _ = env.reset()
