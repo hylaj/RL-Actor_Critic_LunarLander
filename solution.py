@@ -66,7 +66,7 @@ def to_numpy(tensor) -> np.ndarray:
 ENV_CONFIGS: dict[str, dict] = {
     "cartpole": {
         "gym_id":           "CartPole-v1",
-        "hidden":           (128, 128),
+        "hidden":           (32, 32),
         "learning_rate":    1e-3,
         "discount_factor":  0.99,
         "entropy_coeff":    0.00,
@@ -83,7 +83,7 @@ ENV_CONFIGS: dict[str, dict] = {
         "hidden":           (256, 256),
         "learning_rate":    3e-4,
         "discount_factor":  0.99,
-        "entropy_coeff":    0.0, #zmiana z 0.01 dla podpunktu 2 w polecniu 
+        "entropy_coeff":    0.0, 
         "separate_trunks":  False,
         "n_episodes":       5000,
         "solved_threshold": 200.0,
@@ -268,7 +268,6 @@ class ActorCriticController:
 
 
 def test_critic_intuition_cartpole(model):
-    print("\n--- TESTOWANIE INTUICJI KRYTYKA ---")
     
     # 1. Stan idealny: środek planszy, kij pionowo, brak ruchu
     stan_idealny = np.array([0.0, 0.0, 0.0, 0.0])
@@ -278,15 +277,12 @@ def test_critic_intuition_cartpole(model):
     
     # 3. Krawędź: kij idealnie prosto, ale wózek jest tuż przy prawej krawędzi (koniec gry to 2.4) i pędzi w prawo
     stan_krawedz = np.array([2.3, 1.5, 0.0, 0.0])
-    
-    # 4. Stan beznadziejny: wszystko idzie źle
-    stan_tragedia = np.array([2.3, 2.0, 0.3, 3.0])
+   
 
     stany_do_testu = {
-        "Idealny balans (środek, bez ruchu)": stan_idealny,
-        "Kij szybko opada (zaraz spadnie)  ": stan_upadek,
-        "Zaraz uderzy w krawędź planszy  ": stan_krawedz,
-        "Totalna katastrofa                ": stan_tragedia
+        "Kijek pionowy, wartości zerowe": stan_idealny,
+        "Kijek szybko się przechyla ": stan_upadek,
+        "Zaraz uderzy w krawędź obszaru  ": stan_krawedz,
     }
 
     for nazwa, stan in stany_do_testu.items():
@@ -315,7 +311,7 @@ def render_model(model_path: str, env_name: str = "cartpole", n_episodes: int = 
     model = keras.saving.load_model(model_path)
     model.summary()
 
-    # test_critic_intuition_cartpole(model)
+    #test_critic_intuition_cartpole(model)
 
     for ep in range(n_episodes):
         state, _ = env.reset()
@@ -380,7 +376,7 @@ def train(env_name: str = "cartpole", resume_path: str | None = None) -> None:
             done = terminated or truncated
 
             reward = float(reward)
-            agent.learn(state, reward, next_state, done)
+            agent.learn(state, reward, next_state, terminated)
 
             state = next_state
             reward_sum += reward
